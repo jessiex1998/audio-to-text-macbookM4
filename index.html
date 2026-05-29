@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio to Text - 本地音频转文字</title>
+    <!-- Markdown 渲染库 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .status-bar {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #dc3545;
+        }
+
+        .status-dot.online {
+            background: #28a745;
+            box-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
+        }
+
+        .settings-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s;
+        }
+
+        .settings-btn:hover {
+            background: #5a6268;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .upload-section {
+            border: 3px dashed #dee2e6;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            margin-bottom: 30px;
+        }
+
+        .upload-section.dragover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-section h3 {
+            font-size: 1.5em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-section p {
+            color: #6c757d;
+            margin-bottom: 20px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+
+        .file-list {
+            margin-bottom: 20px;
+        }
+
+        .file-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .file-size {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+
+        .file-status {
+            font-size: 0.9em;
+            padding: 4px 12px;
+            border-radius: 4px;
+            background: #e9ecef;
+        }
+
+        .file-status.processing {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .file-status.completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .file-status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e9ecef;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .results-section {
+            margin-top: 30px;
+        }
+
+        .result-item {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .result-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .result-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: 1px solid #dee2e6;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.2s;
+        }
+
+        .icon-btn:hover {
+            background: #f8f9fa;
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .transcript-content {
+            line-height: 1.8;
+            color: #333;
+            font-size: 1em;
+        }
+
+        .paragraph {
+            margin-bottom: 20px;
+            padding: 15px 0;
+            border-bottom: 1px solid #f0f0f0;
+            position: relative;
+        }
+
+        .paragraph:last-child {
+            border-bottom: none;
+        }
+
+        .paragraph-number {
+            display: inline-block;
+            color: #667eea;
+            font-weight: 600;
+            font-size: 0.85em;
+            margin-bottom: 8px;
+            opacity: 0.7;
+        }
+
+        .paragraph .original {
+            line-height: 1.9;
+            color: #2c3e50;
+            text-align: justify;
+            text-indent: 0;
+            margin-bottom: 8px;
+        }
+
+        /* Markdown 样式 */
+        .markdown-content {
+            line-height: 1.9;
+            color: #2c3e50;
+        }
+
+        .markdown-content h1,
+        .markdown-content h2,
+        .markdown-content h3 {
+            margin-top: 20px;
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .markdown-content h1 {
+            font-size: 1.8em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+        }
+
+        .markdown-content h2 {
+            font-size: 1.4em;
+        }
+
+        .markdown-content h3 {
+            font-size: 1.2em;
+        }
+
+        .markdown-content p {
+            margin-bottom: 15px;
+        }
+
+        .markdown-content ul,
+        .markdown-content ol {
+            margin-left: 25px;
+            margin-bottom: 15px;
+        }
+
+        .markdown-content li {
+            margin-bottom: 8px;
+        }
+
+        .markdown-content code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .markdown-content pre {
+            background: #f4f4f4;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            margin-bottom: 15px;
+        }
+
+        .markdown-content pre code {
+            background: none;
+            padding: 0;
+        }
+
+        .markdown-content blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 15px;
+            margin: 15px 0;
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        /* 编辑器样式 */
+        .edit-container {
+            display: none;
+            margin-top: 15px;
+        }
+
+        .edit-container.active {
+            display: block;
+        }
+
+        .edit-textarea {
+            width: 100%;
+            min-height: 300px;
+            padding: 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+            line-height: 1.6;
+            resize: vertical;
+            background: #f8f9fa;
+        }
+
+        .edit-textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+        }
+
+        .edit-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .edit-hint {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-top: 8px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .edit-hint strong {
+            color: #667eea;
+        }
+
+        .view-mode-selector {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        .view-mode-btn {
+            padding: 5px 12px;
+            border: 1px solid #dee2e6;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85em;
+            transition: all 0.2s;
+        }
+
+        .view-mode-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .view-mode-btn:hover:not(.active) {
+            background: #f8f9fa;
+        }
+
+        .translation {
+            color: #6c757d;
+            font-style: italic;
+            margin-top: 8px;
+            padding-left: 20px;
+            border-left: 3px solid #667eea;
+            display: none;
+        }
+
+        .translation.show {
+            display: block;
+        }
+
+        .settings-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        .modal-header {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 1em;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+
+        .empty-state-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        .language-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .lang-btn {
+            padding: 8px 16px;
+            border: 1px solid #dee2e6;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .lang-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Audio to Text</h1>
+            <p>基于本地 M4 芯片的音频转文字应用</p>
+        </div>
+
+        <div class="status-bar">
+            <div style="display: flex; gap: 20px;">
+                <div class="status-indicator">
+                    <span class="status-dot" id="whisperStatus"></span>
+                    <span>Whisper 服务</span>
+                </div>
+                <div class="status-indicator">
+                    <span class="status-dot" id="translationStatus"></span>
+                    <span>翻译服务</span>
+                </div>
+            </div>
+            <button class="settings-btn" onclick="openSettings()">设置</button>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-icon">🎵</div>
+                <h3>上传音频文件</h3>
+                <p>支持 WAV, MP3, M4A, OGG, FLAC 格式</p>
+                <p>可拖拽文件到此处，或点击选择文件</p>
+                <input type="file" id="fileInput" class="file-input" accept="audio/*" multiple>
+                <button class="btn" onclick="document.getElementById('fileInput').click()">选择文件</button>
+            </div>
+
+            <div id="fileListContainer" style="display: none;">
+                <div class="language-selector">
+                    <button class="lang-btn active" data-lang="en" onclick="selectLanguage('en')">English</button>
+                    <button class="lang-btn" data-lang="zh" onclick="selectLanguage('zh')">中文</button>
+                    <button class="lang-btn" data-lang="auto" onclick="selectLanguage('auto')">Auto</button>
+                </div>
+                <div class="file-list" id="fileList"></div>
+                <button class="btn" onclick="startTranscription()" id="transcribeBtn">开始转录</button>
+            </div>
+
+            <div class="results-section" id="resultsSection"></div>
+        </div>
+    </div>
+
+    <div class="settings-modal" id="settingsModal">
+        <div class="modal-content">
+            <h2 class="modal-header">设置</h2>
+            <div class="form-group">
+                <label>Whisper 服务地址</label>
+                <input type="text" id="whisperUrl" value="http://127.0.0.1:8080">
+            </div>
+            <div class="form-group">
+                <label>翻译服务地址</label>
+                <input type="text" id="translationUrl" value="http://127.0.0.1:11434">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeSettings()">取消</button>
+                <button class="btn" onclick="saveSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局状态
+        let selectedFiles = [];
+        let transcriptionResults = [];
+        let selectedLanguage = 'en';
+
+        // 配置
+        let config = {
+            whisperUrl: 'http://127.0.0.1:8080',
+            translationUrl: 'http://127.0.0.1:11434'
+        };
+
+        // 从 localStorage 加载配置
+        function loadConfig() {
+            const saved = localStorage.getItem('audioToTextConfig');
+            if (saved) {
+                config = { ...config, ...JSON.parse(saved) };
+                document.getElementById('whisperUrl').value = config.whisperUrl;
+                document.getElementById('translationUrl').value = config.translationUrl;
+            }
+        }
+
+        // 初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            loadConfig();
+            checkServices();
+            setupDragAndDrop();
+            setupFileInput();
+        });
+
+        // 检查服务状态
+        async function checkServices() {
+            // 检查 Whisper
+            try {
+                const response = await fetch(`${config.whisperUrl}/`, { method: 'GET' });
+                document.getElementById('whisperStatus').classList.toggle('online', response.ok);
+            } catch (e) {
+                document.getElementById('whisperStatus').classList.remove('online');
+            }
+
+            // 检查翻译服务
+            try {
+                const response = await fetch(`${config.translationUrl}/api/version`, { method: 'GET' });
+                document.getElementById('translationStatus').classList.toggle('online', response.ok);
+            } catch (e) {
+                document.getElementById('translationStatus').classList.remove('online');
+            }
+        }
+
+        // 设置拖拽上传
+        function setupDragAndDrop() {
+            const uploadSection = document.getElementById('uploadSection');
+
+            uploadSection.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadSection.classList.add('dragover');
+            });
+
+            uploadSection.addEventListener('dragleave', () => {
+                uploadSection.classList.remove('dragover');
+            });
+
+            uploadSection.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadSection.classList.remove('dragover');
+                const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('audio/'));
+                addFiles(files);
+            });
+        }
+
+        // 设置文件输入
+        function setupFileInput() {
+            document.getElementById('fileInput').addEventListener('change', (e) => {
+                const files = Array.from(e.target.files);
+                addFiles(files);
+            });
+        }
+
+        // 添加文件到列表
+        function addFiles(files) {
+            selectedFiles = [...selectedFiles, ...files];
+            updateFileList();
+            document.getElementById('fileListContainer').style.display = 'block';
+        }
+
+        // 更新文件列表显示
+        function updateFileList() {
+            const fileList = document.getElementById('fileList');
+            fileList.innerHTML = selectedFiles.map((file, index) => `
+                <div class="file-item" id="file-${index}">
+                    <div class="file-info">
+                        <div>
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-size">${formatFileSize(file.size)}</div>
+                        </div>
+                    </div>
+                    <div class="file-status" id="status-${index}">等待中</div>
+                </div>
+            `).join('');
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        // 选择语言
+        function selectLanguage(lang) {
+            selectedLanguage = lang;
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === lang);
+            });
+        }
+
+        // 开始转录
+        async function startTranscription() {
+            const btn = document.getElementById('transcribeBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> 转录中...';
+
+            for (let i = 0; i < selectedFiles.length; i++) {
+                await transcribeFile(selectedFiles[i], i);
+            }
+
+            btn.disabled = false;
+            btn.textContent = '开始转录';
+        }
+
+        // 转录单个文件
+        async function transcribeFile(file, index) {
+            const statusEl = document.getElementById(`status-${index}`);
+            statusEl.textContent = '处理中...';
+            statusEl.className = 'file-status processing';
+
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+
+                // 根据选择的语言设置参数
+                const params = new URLSearchParams();
+                if (selectedLanguage !== 'auto') {
+                    params.append('language', selectedLanguage);
+                }
+
+                const response = await fetch(`${config.whisperUrl}/inference?${params}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('转录失败');
+                }
+
+                const result = await response.json();
+                const text = result.text || '';
+
+                statusEl.textContent = '完成';
+                statusEl.className = 'file-status completed';
+
+                addResult(file.name, text);
+            } catch (error) {
+                console.error('转录错误:', error);
+                statusEl.textContent = '错误';
+                statusEl.className = 'file-status error';
+                alert(`转录 ${file.name} 时出错: ${error.message}`);
+            }
+        }
+
+        // 添加结果到显示区域
+        function addResult(filename, text) {
+            const resultId = 'result-' + Date.now();
+            const markdownText = convertToMarkdown(text);
+
+            const resultHtml = `
+                <div class="result-item" id="${resultId}">
+                    <div class="result-header">
+                        <div class="result-title">${filename}</div>
+                        <div class="result-actions">
+                            <button class="icon-btn" onclick="toggleEditMode('${resultId}')">编辑</button>
+                            <button class="icon-btn" onclick="toggleTranslation('${resultId}')">显示翻译</button>
+                            <button class="icon-btn" onclick="copyText('${resultId}')">复制</button>
+                            <button class="icon-btn" onclick="downloadText('${resultId}', '${filename}')">导出 TXT</button>
+                        </div>
+                    </div>
+
+                    <div class="view-mode-selector">
+                        <button class="view-mode-btn active" onclick="switchViewMode('${resultId}', 'markdown')">Markdown</button>
+                        <button class="view-mode-btn" onclick="switchViewMode('${resultId}', 'plain')">纯文本</button>
+                    </div>
+
+                    <div class="transcript-content" id="${resultId}-content">
+                        <div id="${resultId}-markdown-view" class="markdown-content"></div>
+                        <div id="${resultId}-plain-view" style="display: none;"></div>
+                    </div>
+
+                    <div class="edit-container" id="${resultId}-edit">
+                        <div class="edit-hint">
+                            <strong>Markdown 语法提示：</strong><br>
+                            # 标题1 &nbsp; ## 标题2 &nbsp; **粗体** &nbsp; *斜体* &nbsp; 空行分段
+                        </div>
+                        <textarea class="edit-textarea" id="${resultId}-textarea">${markdownText}</textarea>
+                        <div class="edit-actions">
+                            <button class="btn" onclick="saveEdit('${resultId}')">保存</button>
+                            <button class="btn btn-secondary" onclick="cancelEdit('${resultId}')">取消</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('resultsSection').innerHTML += resultHtml;
+
+            transcriptionResults.push({
+                id: resultId,
+                filename,
+                text: markdownText,
+                originalText: text,
+                viewMode: 'markdown',
+                translationVisible: false
+            });
+
+            // 初始渲染
+            renderMarkdown(resultId, markdownText);
+        }
+
+        // 将纯文本转换为 Markdown 格式
+        function convertToMarkdown(text) {
+            if (!text || !text.trim()) return '';
+
+            const paragraphs = splitIntoParagraphs(text);
+
+            // 将段落用双换行分隔，形成 Markdown 格式
+            return paragraphs.join('\n\n');
+        }
+
+        // 渲染 Markdown
+        function renderMarkdown(resultId, text) {
+            const markdownView = document.getElementById(`${resultId}-markdown-view`);
+            if (markdownView && typeof marked !== 'undefined') {
+                markdownView.innerHTML = marked.parse(text);
+            }
+        }
+
+        // 渲染纯文本
+        function renderPlainText(resultId, text) {
+            const plainView = document.getElementById(`${resultId}-plain-view`);
+            if (plainView) {
+                const paragraphs = text.split('\n\n').filter(p => p.trim());
+                plainView.innerHTML = paragraphs.map((p, i) => `
+                    <div class="paragraph">
+                        <div class="paragraph-number">¶ ${i + 1}</div>
+                        <div class="original">${escapeHtml(p)}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 切换视图模式
+        function switchViewMode(resultId, mode) {
+            const result = transcriptionResults.find(r => r.id === resultId);
+            if (!result) return;
+
+            result.viewMode = mode;
+
+            // 更新按钮状态
+            const buttons = document.querySelectorAll(`#${resultId} .view-mode-btn`);
+            buttons.forEach(btn => {
+                btn.classList.remove('active');
+                if ((mode === 'markdown' && btn.textContent.includes('Markdown')) ||
+                    (mode === 'plain' && btn.textContent.includes('纯文本'))) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // 切换显示
+            const markdownView = document.getElementById(`${resultId}-markdown-view`);
+            const plainView = document.getElementById(`${resultId}-plain-view`);
+
+            if (mode === 'markdown') {
+                markdownView.style.display = 'block';
+                plainView.style.display = 'none';
+                renderMarkdown(resultId, result.text);
+            } else {
+                markdownView.style.display = 'none';
+                plainView.style.display = 'block';
+                renderPlainText(resultId, result.text);
+            }
+        }
+
+        // 切换编辑模式
+        function toggleEditMode(resultId) {
+            const editContainer = document.getElementById(`${resultId}-edit`);
+            const contentContainer = document.getElementById(`${resultId}-content`);
+            const viewSelector = document.querySelector(`#${resultId} .view-mode-selector`);
+            const btn = event.target;
+
+            if (editContainer.classList.contains('active')) {
+                // 退出编辑模式
+                editContainer.classList.remove('active');
+                contentContainer.style.display = 'block';
+                viewSelector.style.display = 'flex';
+                btn.textContent = '编辑';
+            } else {
+                // 进入编辑模式
+                editContainer.classList.add('active');
+                contentContainer.style.display = 'none';
+                viewSelector.style.display = 'none';
+                btn.textContent = '取消编辑';
+            }
+        }
+
+        // 保存编辑
+        function saveEdit(resultId) {
+            const textarea = document.getElementById(`${resultId}-textarea`);
+            const newText = textarea.value;
+
+            const result = transcriptionResults.find(r => r.id === resultId);
+            if (!result) return;
+
+            result.text = newText;
+
+            // 退出编辑模式
+            const editContainer = document.getElementById(`${resultId}-edit`);
+            const contentContainer = document.getElementById(`${resultId}-content`);
+            const viewSelector = document.querySelector(`#${resultId} .view-mode-selector`);
+
+            editContainer.classList.remove('active');
+            contentContainer.style.display = 'block';
+            viewSelector.style.display = 'flex';
+
+            // 更新显示
+            switchViewMode(resultId, result.viewMode);
+
+            // 更新编辑按钮文字
+            const editBtn = document.querySelector(`#${resultId} .result-actions .icon-btn`);
+            if (editBtn) {
+                editBtn.textContent = '编辑';
+            }
+        }
+
+        // 取消编辑
+        function cancelEdit(resultId) {
+            const result = transcriptionResults.find(r => r.id === resultId);
+            if (!result) return;
+
+            // 恢复原始文本
+            const textarea = document.getElementById(`${resultId}-textarea`);
+            textarea.value = result.text;
+
+            // 退出编辑模式
+            toggleEditMode(resultId);
+        }
+
+        // 智能分割段落
+        function splitIntoParagraphs(text) {
+            if (!text || !text.trim()) return [];
+
+            // 首先处理现有的换行符
+            text = text.trim();
+
+            // 如果文本已经有多个段落（通过换行分隔），直接使用
+            if (text.includes('\n\n')) {
+                return text.split(/\n\n+/).filter(p => p.trim());
+            }
+
+            // 否则进行智能分句和分段
+            // 按句子分割（支持中英文标点）
+            const sentences = text.match(/[^.!?。！？]+[.!?。！？]+/g) || [text];
+
+            // 将句子组合成段落（每2-3句一段）
+            const paragraphs = [];
+            let currentParagraph = '';
+            let sentenceCount = 0;
+
+            for (let i = 0; i < sentences.length; i++) {
+                const sentence = sentences[i].trim();
+                if (!sentence) continue;
+
+                currentParagraph += (currentParagraph ? ' ' : '') + sentence;
+                sentenceCount++;
+
+                // 每2-3句组成一段，或者到达最后一句
+                const shouldBreak = sentenceCount >= 2 && (
+                    sentenceCount >= 3 ||
+                    i === sentences.length - 1 ||
+                    currentParagraph.length > 200 // 段落长度超过200字符
+                );
+
+                if (shouldBreak) {
+                    paragraphs.push(currentParagraph);
+                    currentParagraph = '';
+                    sentenceCount = 0;
+                }
+            }
+
+            // 添加剩余的句子
+            if (currentParagraph.trim()) {
+                paragraphs.push(currentParagraph);
+            }
+
+            // 如果没有成功分段，将整段文本按长度分割
+            if (paragraphs.length === 0) {
+                const maxLength = 300;
+                const words = text.split(/\s+/);
+                let chunk = '';
+
+                for (const word of words) {
+                    if ((chunk + ' ' + word).length > maxLength && chunk) {
+                        paragraphs.push(chunk.trim());
+                        chunk = word;
+                    } else {
+                        chunk += (chunk ? ' ' : '') + word;
+                    }
+                }
+
+                if (chunk.trim()) {
+                    paragraphs.push(chunk.trim());
+                }
+            }
+
+            return paragraphs.length > 0 ? paragraphs : [text];
+        }
+
+        // 切换翻译显示
+        async function toggleTranslation(resultId) {
+            const result = transcriptionResults.find(r => r.id === resultId);
+            if (!result) return;
+
+            const btn = event.target;
+
+            alert('翻译功能暂时不支持 Markdown 模式，请切换到纯文本模式后使用翻译功能。');
+        }
+
+        // 翻译文本
+        async function translateText(text) {
+            try {
+                // 检测语言
+                const isChinese = /[\u4e00-\u9fa5]/.test(text);
+                const targetLang = isChinese ? 'English' : 'Chinese';
+
+                const response = await fetch(`${config.translationUrl}/api/generate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: 'qwen2.5:3b',
+                        prompt: `Translate the following text to ${targetLang}. Only provide the translation, no explanations:\n\n${text}`,
+                        stream: false
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('翻译服务不可用');
+                }
+
+                const data = await response.json();
+                return data.response || '翻译失败';
+            } catch (error) {
+                console.error('翻译错误:', error);
+                return '(翻译服务不可用)';
+            }
+        }
+
+        // 复制文本
+        function copyText(resultId) {
+            const result = transcriptionResults.find(r => r.id === resultId);
+            if (!result) return;
+
+            navigator.clipboard.writeText(result.text).then(() => {
+                const btn = event.target;
+                const originalText = btn.textContent;
+                btn.textContent = '已复制!';
+                setTimeout(() => {
+                    btn.textContent = originalText;
+                }, 2000);
+            });
+        }
+
+        // 下载文本
+        function downloadText(resultId, filename) {
+            const result = transcriptionResults.find(r => r.id === resultId);
+            if (!result) return;
+
+            const blob = new Blob([result.text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename.replace(/\.[^/.]+$/, '') + '.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 打开设置
+        function openSettings() {
+            document.getElementById('settingsModal').classList.add('show');
+        }
+
+        // 关闭设置
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('show');
+        }
+
+        // 保存设置
+        function saveSettings() {
+            config.whisperUrl = document.getElementById('whisperUrl').value;
+            config.translationUrl = document.getElementById('translationUrl').value;
+            localStorage.setItem('audioToTextConfig', JSON.stringify(config));
+            closeSettings();
+            checkServices();
+        }
+
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 定期检查服务状态
+        setInterval(checkServices, 10000);
+    </script>
+</body>
+</html>

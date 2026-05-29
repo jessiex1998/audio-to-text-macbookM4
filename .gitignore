@@ -1,0 +1,59 @@
+# 日志文件
+*.log
+whisper.log
+ollama.log
+
+# PID 文件
+*.pid
+.whisper.pid
+
+# Claude 配置
+.claude/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Whisper.cpp 构建文件和模型
+whisper.cpp/build/
+whisper.cpp/models/*.bin
+whisper.cpp/.git/
+
+# 临时文件
+*.tmp
+*.swp
+*.swo
+*~
+
+# 备份文件
+*.bak
+*.backup
+
+# Node modules (如果将来添加)
+node_modules/
+
+# 环境变量
+.env
+.env.local
+
+# 用户上传的音频文件（如果将来添加本地存储）
+uploads/
+audio/
+
+# 编辑器配置
+.vscode/
+.idea/
+*.sublime-*
+
+# Python (如果将来添加 Python 脚本)
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+env/
+
+# 测试文件
+test_audio/
+test_results/
